@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude AI 株式投資シミュレーター</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ═══════════ HEADER ═══════════ -->
+<header class="header">
+  <div class="header-left">
+    <div class="logo">
+      <span class="logo-icon">📈</span>
+      <div>
+        <div class="logo-title">Claude AI 株式投資シミュレーター</div>
+        <div class="logo-sub">スイングトレード戦略 / 元本 ¥100,000</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="portfolio-bar" id="portfolioBar">
+    <div class="metric-card">
+      <div class="metric-label">評価資産</div>
+      <div class="metric-value large" id="hdrTotal">¥—</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">損益</div>
+      <div class="metric-value" id="hdrReturn">¥—</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">収益率</div>
+      <div class="metric-value" id="hdrPct">—%</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">現金</div>
+      <div class="metric-value" id="hdrCash">¥—</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">取引回数</div>
+      <div class="metric-value" id="hdrTrades">—</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">シミュレーション日</div>
+      <div class="metric-value" id="hdrDate" style="font-size:12px">—</div>
+    </div>
+  </div>
+
+  <div class="header-right">
+    <button class="btn btn-primary" id="btnSimulate" onclick="runSimulation()">
+      <span class="btn-icon">▶</span> 1日シミュレーション
+    </button>
+    <button class="btn btn-ghost btn-sm" id="btnFast" onclick="runFastSimulation()">×5 高速</button>
+    <button class="btn btn-ghost" onclick="resetPortfolio()">リセット</button>
+  </div>
+</header>
+
+<!-- ═══════════ MAIN LAYOUT ═══════════ -->
+<div class="layout">
+
+  <!-- ─── LEFT PANEL ─── -->
+  <aside class="panel panel-left">
+
+    <!-- 保有ポジション -->
+    <div class="section">
+      <div class="section-header">
+        <span class="section-icon">💼</span> 保有ポジション
+        <span class="badge" id="holdingCount">0</span>
+      </div>
+      <div id="holdingsContainer">
+        <div class="empty-state">保有株なし</div>
+      </div>
+    </div>
+
+    <!-- ニュースイベント -->
+    <div class="section" id="newsSection" style="display:none">
+      <div class="section-header">
+        <span class="section-icon">📰</span> 本日のニュース
+      </div>
+      <div id="newsContainer"></div>
+    </div>
+
+    <!-- 最新ログ -->
+    <div class="section">
+      <div class="section-header">
+        <span class="section-icon">📋</span> 最新アクティビティ
+      </div>
+      <div id="activityLog">
+        <div class="empty-state">シミュレーションを実行してください</div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ─── CENTER PANEL ─── -->
+  <main class="panel panel-center">
+
+    <!-- タブ -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('market')">📊 マーケット分析</button>
+      <button class="tab" onclick="switchTab('chart')">📈 チャート</button>
+      <button class="tab" onclick="switchTab('history')">📜 取引履歴</button>
+      <button class="tab" onclick="switchTab('guide')">📚 投資入門ガイド</button>
+    </div>
+
+    <!-- マーケット分析タブ -->
+    <div id="tabMarket" class="tab-content active">
+      <div class="scan-header">
+        <span>全銘柄スキャン結果 — AIが各テクニカル指標を分析</span>
+        <button class="btn btn-sm btn-ghost" onclick="loadMarket()">🔄 再スキャン</button>
+      </div>
+      <div id="marketGrid" class="market-grid">
+        <div class="loading">スキャン中...</div>
+      </div>
+    </div>
+
+    <!-- チャートタブ -->
+    <div id="tabChart" class="tab-content">
+      <div class="chart-controls">
+        <span>銘柄を選択:</span>
+        <select id="tickerSelect" onchange="loadChart(this.value)">
+          <option value="7203.T">トヨタ自動車 (7203.T)</option>
+          <option value="6758.T">ソニーグループ (6758.T)</option>
+          <option value="9984.T">ソフトバンクグループ (9984.T)</option>
+          <option value="7974.T">任天堂 (7974.T)</option>
+          <option value="9432.T">NTT (9432.T)</option>
+          <option value="4755.T">楽天グループ (4755.T)</option>
+          <option value="6501.T">日立製作所 (6501.T)</option>
+          <option value="8306.T">三菱UFJフィナンシャル (8306.T)</option>
+        </select>
+      </div>
+      <div class="chart-legend">
+        <span class="legend-item"><span class="dot" style="background:#58a6ff"></span>終値</span>
+        <span class="legend-item"><span class="dot" style="background:#f0c060"></span>MA5</span>
+        <span class="legend-item"><span class="dot" style="background:#ff6060"></span>MA20</span>
+        <span class="legend-item"><span class="dot" style="background:rgba(100,200,100,0.3)"></span>BBバンド</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="priceChart"></canvas>
+      </div>
+      <div class="chart-wrap rsi-wrap">
+        <div class="rsi-label">RSI</div>
+        <canvas id="rsiChart"></canvas>
+      </div>
+      <div class="chart-wrap volume-wrap">
+        <div class="rsi-label">出来高</div>
+        <canvas id="volumeChart"></canvas>
+      </div>
+    </div>
+
+    <!-- 取引履歴タブ -->
+    <div id="tabHistory" class="tab-content">
+      <div id="tradeHistory">
+        <div class="empty-state">取引履歴なし</div>
+      </div>
+    </div>
+
+    <!-- 投資入門ガイドタブ -->
+    <div id="tabGuide" class="tab-content">
+      <div class="guide-content">
+
+        <div class="guide-section">
+          <h2>🎯 このシミュレーターの戦略：スイングトレード</h2>
+          <p>株を数日〜2週間保有し、短期的な価格の上下動(スウィング)を利用して利益を狙う手法です。
+             数年単位で保有する「長期投資」と、数秒〜数分で売買する「デイトレード」の中間に位置します。</p>
+          <div class="guide-grid">
+            <div class="guide-card">
+              <div class="guide-card-title">✅ 買いのルール</div>
+              <ul>
+                <li>RSI が 35 以下（売られすぎ）</li>
+                <li>ゴールデンクロス（短期MA &gt; 長期MA）</li>
+                <li>MACD がプラス転換</li>
+                <li>ボリンジャーバンド下限に接触</li>
+              </ul>
+              <p class="guide-note">複数の指標が同時に点灯するほど、信頼性が高い！</p>
+            </div>
+            <div class="guide-card">
+              <div class="guide-card-title">🚨 売りのルール</div>
+              <ul>
+                <li>損切り：買値から -5% になったら即売却</li>
+                <li>利確：買値から +10% になったら売却</li>
+                <li>RSI が 65 以上（買われすぎ）</li>
+                <li>デッドクロス（短期MA &lt; 長期MA）</li>
+              </ul>
+              <p class="guide-note">損小利大が投資の鉄則。負けを小さく、勝ちを大きく。</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-section">
+          <h2>📊 テクニカル指標の解説</h2>
+          <div class="indicator-list">
+
+            <div class="indicator-card">
+              <div class="indicator-header">
+                <span class="indicator-badge">RSI</span>
+                <span>相対力指数（Relative Strength Index）</span>
+              </div>
+              <p>株の「売られすぎ」「買われすぎ」を 0〜100 の数字で表す指標。</p>
+              <div class="rsi-scale">
+                <div class="rsi-zone danger">0〜25：強い売られすぎ（強い買いシグナル）</div>
+                <div class="rsi-zone warn">25〜35：売られすぎ（買いシグナル）</div>
+                <div class="rsi-zone neutral">35〜65：中立ゾーン</div>
+                <div class="rsi-zone warn-up">65〜75：買われすぎ（売りシグナル）</div>
+                <div class="rsi-zone danger-up">75〜100：強い買われすぎ（強い売りシグナル）</div>
+              </div>
+              <p class="guide-note">💡 「バネ」に例えると理解しやすい。押しすぎると反発する。</p>
+            </div>
+
+            <div class="indicator-card">
+              <div class="indicator-header">
+                <span class="indicator-badge" style="background:#f0c060">MA</span>
+                <span>移動平均線（Moving Average）</span>
+              </div>
+              <p>過去 N 日間の終値の平均を線でつないだもの。価格のノイズを除去してトレンドを把握できる。</p>
+              <ul>
+                <li><strong>ゴールデンクロス：</strong>短期線(5日)が長期線(20日)を下から上に突き抜け → 買いシグナル</li>
+                <li><strong>デッドクロス：</strong>短期線が長期線を上から下に突き抜け → 売りシグナル</li>
+              </ul>
+              <p class="guide-note">💡 「流れ」を読むための指標。逆らわず、流れに乗ることが大事。</p>
+            </div>
+
+            <div class="indicator-card">
+              <div class="indicator-header">
+                <span class="indicator-badge" style="background:#a78bfa">MACD</span>
+                <span>移動平均収束拡散法</span>
+              </div>
+              <p>短期EMA(12日)と長期EMA(26日)の差から「勢い(モメンタム)」を視覚化する指標。</p>
+              <ul>
+                <li><strong>ヒストグラムがマイナス→プラス：</strong>上昇モメンタム発生（買い）</li>
+                <li><strong>ヒストグラムがプラス→マイナス：</strong>下降モメンタム発生（売り）</li>
+              </ul>
+              <p class="guide-note">💡 「加速度計」。価格が上がっているだけでなく、「勢いが増しているか」を確認。</p>
+            </div>
+
+            <div class="indicator-card">
+              <div class="indicator-header">
+                <span class="indicator-badge" style="background:#34d399">BB</span>
+                <span>ボリンジャーバンド（Bollinger Bands）</span>
+              </div>
+              <p>移動平均線の上下に標準偏差×2の帯を描いたもの。価格の95%以上がこのバンド内に収まる。</p>
+              <ul>
+                <li><strong>バンド下限を下抜け：</strong>統計的に異常な下落 → 反発期待（買い）</li>
+                <li><strong>バンド上限を上抜け：</strong>統計的に異常な上昇 → 反落警戒（売り）</li>
+              </ul>
+              <p class="guide-note">💡 「輪ゴム」に例えると分かりやすい。引き伸ばされるほど戻りやすい。</p>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="guide-section">
+          <h2>💰 リスク管理の基本</h2>
+          <div class="guide-grid">
+            <div class="guide-card">
+              <div class="guide-card-title">🛑 損切り（ストップロス）</div>
+              <p>買値から <strong>-5%</strong> 下がったら自動的に売却します。</p>
+              <p>例）¥1,000 で買った株が ¥950 になったら売り。損失は最大 ¥50/株。</p>
+              <p class="guide-note">「ルールを守って損切りできる人が、最終的に勝てる投資家になれる」</p>
+            </div>
+            <div class="guide-card">
+              <div class="guide-card-title">🎯 利益確定（テイクプロフィット）</div>
+              <p>買値から <strong>+10%</strong> 上がったら売却します。</p>
+              <p>例）¥1,000 で買った株が ¥1,100 になったら売り。利益 ¥100/株を確定。</p>
+              <p class="guide-note">リスク・リワード比 = 1:2。負けても勝ちの半分の損失なので、5割勝てば利益が出る計算。</p>
+            </div>
+            <div class="guide-card">
+              <div class="guide-card-title">📦 ポジション管理</div>
+              <p>最大 <strong>3銘柄</strong>、1銘柄あたり総資産の<strong>約28%</strong>を上限とします。</p>
+              <p>分散投資で「1つの銘柄の大暴落で全財産を失う」リスクを防ぎます。</p>
+              <p class="guide-note">残りの現金はいつでも新しいチャンスに使える「弾薬」として温存。</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ─── RIGHT PANEL ─── -->
+  <aside class="panel panel-right">
+    <div class="section">
+      <div class="section-header">
+        <span class="section-icon">🤖</span> AI の思考プロセス
+      </div>
+      <div id="aiThought">
+        <div class="ai-bubble">
+          <p>「1日シミュレーション」ボタンを押すと、私が全銘柄を分析して売買判断を行います。</p>
+          <p>どの指標がどう判断されたか、わかりやすく解説します。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <span class="section-icon">📈</span> 資産推移
+      </div>
+      <div class="chart-wrap" style="height:150px">
+        <canvas id="equityChart"></canvas>
+      </div>
+    </div>
+
+  </aside>
+
+</div>
+
+<!-- ═══════════ MODAL: TRADE DETAIL ═══════════ -->
+<div id="modal" class="modal-overlay" onclick="closeModal()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <span id="modalTitle">取引詳細</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
